@@ -1,12 +1,15 @@
 if {$argc == 0} {
     puts "Usage: $argv0 <device> [<controller>]"
-    puts "          device: nano20k, primer25k, mega60k, mega138k, console60k"
+    puts "          device: nano20k, uzetang, primer25k, mega60k, mega138k, console60k"
     puts "      controller: snes, ds2"
     puts "Note: nano20k supports both controllers simultaneously, so build with just: gw_sh build.tcl nano20k"
+    puts "      uzetang is for the UzeTang Board (or a bare Tang Nano 20K): gw_sh build.tcl uzetang"
     exit 1
 }
 
 set dev [lindex $argv 0]
+# IO system: bl616 (TangCore firmware on the BL616) or picorv32 (softcore, ROMs from the SD card)
+set iosys "bl616"
 if {$argc >= 2} {
     set controller [lindex $argv 1]
 } else {
@@ -23,6 +26,19 @@ if {$dev eq "nano20k"} {
     add_file -type verilog "src/pllr/gowin_pll_snes.v"
     add_file -type verilog "src/sdram_nano.v"
     # nano20k supports both controllers simultaneously
+    set_option -output_base_name snestang_${dev}
+} elseif {$dev eq "uzetang"} {
+    # UzeTang Board / bare Tang Nano 20K: SD card ROM loading (both SD slots),
+    # stereo analog audio on pins 52/53, RESET/USER buttons. SNES pads + DS2 port 1.
+    set_device GW2AR-LV18QN88C8/I7 -device_version C
+    add_file src/boards/uzetang.v
+    add_file -type verilog "src/snes2hdmi_nano.v"
+    add_file -type cst "src/boards/uzetang.cst"
+    add_file -type verilog "src/pllr/gowin_pll_hdmi.v"
+    add_file -type verilog "src/pllr/gowin_pll_snes.v"
+    add_file -type verilog "src/sdram_nano.v"
+    add_file -type verilog "src/audio_dac.v"
+    set iosys "picorv32"
     set_option -output_base_name snestang_${dev}
 } elseif {$dev eq "primer25k"} {
     set_device GW5A-LV25MG121NC1/I0 -device_version A
@@ -116,11 +132,22 @@ if {$dev eq "nano20k"} {
     error "Unknown device $dev"
 }
 
-add_file -type verilog "src/iosys/iosys_bl616.v"
-add_file -type verilog "src/iosys/uart_fractional.v"
-add_file -type verilog "src/iosys/textdisp.v"
-add_file -type verilog "src/iosys/uart_fixed.v"
-add_file -type verilog "src/iosys/crc16.v"
+if {$iosys eq "picorv32"} {
+    # iosys_picorv32.v must be read before picorv32.v
+    add_file -type verilog "src/iosys/iosys_picorv32.v"
+    add_file -type verilog "src/iosys/picorv32.v"
+    add_file -type verilog "src/iosys/simplespimaster.v"
+    add_file -type verilog "src/iosys/simpleuart.v"
+    add_file -type verilog "src/iosys/spi_master.v"
+    add_file -type verilog "src/iosys/spiflash.v"
+    add_file -type verilog "src/iosys/textdisp.v"
+} else {
+    add_file -type verilog "src/iosys/iosys_bl616.v"
+    add_file -type verilog "src/iosys/uart_fractional.v"
+    add_file -type verilog "src/iosys/textdisp.v"
+    add_file -type verilog "src/iosys/uart_fixed.v"
+    add_file -type verilog "src/iosys/crc16.v"
+}
 
 add_file -type verilog "src/65C816/ALU.v"
 add_file -type verilog "src/65C816/AddSubBCD.v"

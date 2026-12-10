@@ -26,6 +26,33 @@ SNESTang is part of [TangCore](https://github.com/nand2mario/tangcore), along wi
 
 For Tang Console (60K and 138K), follow the [TangCore](https://github.com/nand2mario/tangcore) installation instructions. For Tang Mega, Primer and Nano, please download a standalone [SNESTang release](https://github.com/nand2mario/snestang/releases) and follow instructions inside.
 
+### UzeTang Board
+
+The `uzetang` build is for the [UzeTang Board](https://github.com/danboid/UzeTang/tree/main/PCB), a Tang Nano 20K carrier in the Uzebox case. The same bitstream also runs on a bare Tang Nano 20K.
+
+* ROMs are loaded from an SD card by the PicoRV32 menu system (as in SNESTang 0.9), not by the BL616. Both the Tang's micro SD slot and the board's full-size SD socket work. Use one card at a time.
+* Stereo analog audio goes to the board's RCA jacks (pins 52 left and 53 right, 1-bit sigma-delta DACs). HDMI audio still works.
+* The board's RESET and USER buttons (and the Tang's S1) restart SNESTang and return to the menu.
+* LED0 lights while the SD card is being read or written, and LED1 lights once a ROM is loaded.
+* Controllers: two SNES pads, plus DualShock2 port 1 (pins 17-20). DualShock2 port 2 isn't available because its pins are used by the audio and the buttons.
+
+To set it up:
+
+1. Build with `gw_sh build.tcl uzetang` and program `impl/pnr/snestang_uzetang.fs` to the Tang Nano 20K's flash.
+2. Program the softcore firmware `firmware.bin` from the [SNESTang 0.9 release](https://github.com/nand2mario/snestang/releases/tag/v0.9) to address `0x500000` of the on-board flash ([screenshot](doc/images/programmer_firmware.png)). With openFPGALoader: `openFPGALoader -b tangnano20k --external-flash -o 0x500000 firmware.bin`.
+3. Put your .sfc / .smc ROMs on an SD card (FAT32 or exFAT) and insert it in either slot.
+
+#### Open-source build (experimental)
+
+`syn/oss_build.sh` builds the `uzetang` target with open-source tools only (yosys with the slang SystemVerilog frontend, nextpnr-himbaechel and apicula), giving `syn/out/snestang_uzetang_oss.fs`:
+
+```
+pip install yowasp-yosys yowasp-nextpnr-himbaechel-gowin apycula
+sh syn/oss_build.sh
+```
+
+Place and route takes 20-30 minutes. Under yosys the full design needs about 97% of the GW2AR-18's LUTs, which nextpnr can't place, so **this build leaves out the DSP-1 chip**: DSP-1 games (Super Mario Kart, Pilotwings and others) won't run on it. Everything else matches the Gowin build. `syn/oss_prep.py` patches a copy of the sources for yosys (the repo sources are unchanged); see the comments there.
+
 ## Usage
 
 Basic operations

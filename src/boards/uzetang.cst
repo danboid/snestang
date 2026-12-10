@@ -1,0 +1,120 @@
+// SNESTang for the UzeTang Board (danboid/UzeTang) and a bare Tang Nano 20K.
+// Same as nano20k.cst plus: micro SD and SPI flash (PicoRV32 iosys), the
+// board's full-size SD socket, its RESET button and the stereo audio DAC pins.
+// DS2 port 2 is removed: its pins are audio (52, 53) and buttons (71, 72) here.
+
+IO_LOC "sys_clk" 4;
+IO_PORT "sys_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE BANK_VCCIO=3.3;
+IO_LOC "s0" 88;
+IO_PORT "s0" IO_TYPE=LVCMOS33 PULL_MODE=NONE BANK_VCCIO=3.3;
+// UzeTang Board RESET / USER buttons, both restart SNESTang (high when
+// pressed; 10k pull-downs on the board, internal pull-downs on a bare Tang)
+IO_LOC "btn_reset" 71;
+IO_PORT "btn_reset" IO_TYPE=LVCMOS33 PULL_MODE=DOWN BANK_VCCIO=3.3;
+IO_LOC "btn_user" 72;
+IO_PORT "btn_user" IO_TYPE=LVCMOS33 PULL_MODE=DOWN BANK_VCCIO=3.3;
+
+// UART
+IO_LOC "UART_RXD" 70;
+IO_PORT "UART_RXD" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+IO_LOC "UART_TXD" 69;
+IO_PORT "UART_TXD" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;
+
+// HDMI TX
+IO_LOC "tmds_d_p[0]" 35,36;
+IO_PORT "tmds_d_p[0]" PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "tmds_d_p[1]" 37,38;
+IO_PORT "tmds_d_p[1]" PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "tmds_d_p[2]" 39,40;
+IO_PORT "tmds_d_p[2]" PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "tmds_clk_p" 33,34;
+IO_PORT "tmds_clk_p" PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+// LED
+IO_LOC "led[1]" 16;
+IO_PORT "led[1]" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "led[0]" 15;
+IO_PORT "led[0]" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;
+
+// Tang micro SD slot, SPI mode
+IO_LOC "sd_clk" 83;
+IO_PORT "sd_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "sd_cmd" 82;
+IO_PORT "sd_cmd" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "sd_dat0" 84;
+IO_PORT "sd_dat0" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+IO_LOC "sd_dat1" 85;
+IO_PORT "sd_dat1" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "sd_dat2" 80;
+IO_PORT "sd_dat2" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "sd_dat3" 81;
+IO_PORT "sd_dat3" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+// UzeTang Board full-size SD socket, SPI mode (10k pull-ups on DAT0-DAT3 on
+// the board). It gets the same SPI signals as the micro SD slot: use one card.
+IO_LOC "bsd_clk" 73;
+IO_PORT "bsd_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "bsd_cmd" 74;
+IO_PORT "bsd_cmd" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "bsd_dat0" 75;
+IO_PORT "bsd_dat0" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+IO_LOC "bsd_dat1" 77;
+IO_PORT "bsd_dat1" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "bsd_dat2" 86;
+IO_PORT "bsd_dat2" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "bsd_dat3" 76;
+IO_PORT "bsd_dat3" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+// SPI flash (PicoRV32 firmware at 0x500000)
+IO_LOC "flash_spi_cs_n" 60;
+IO_PORT "flash_spi_cs_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "flash_spi_wp_n" 57;
+IO_PORT "flash_spi_wp_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "flash_spi_hold_n" 63;
+IO_PORT "flash_spi_hold_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "flash_spi_miso" 62;   // MSPI_DO
+IO_PORT "flash_spi_miso" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "flash_spi_mosi" 61;   // MSPI_DI
+IO_PORT "flash_spi_mosi" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "flash_spi_clk" 59;
+IO_PORT "flash_spi_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+
+//
+// NO SDRAM ports necessary, they are connected through the "magical" port names of the top module
+//
+
+//------------------------------------------------------------------------------------
+// controllers (DS2 port 1 only)
+IO_LOC "ds_clk" 17;
+IO_PORT "ds_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "ds_miso" 19;
+IO_PORT "ds_miso" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+IO_LOC "ds_mosi" 20;
+IO_PORT "ds_mosi" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "ds_cs" 18;
+IO_PORT "ds_cs" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+
+// SNES controller 1
+IO_LOC "joy1_strb" 28;
+IO_PORT "joy1_strb" PULL_MODE=NONE IO_TYPE=LVCMOS33;
+IO_LOC "joy1_clk" 27;
+IO_PORT "joy1_clk" PULL_MODE=NONE IO_TYPE=LVCMOS33;
+IO_LOC "joy1_data" 25;
+IO_PORT "joy1_data" PULL_MODE=UP IO_TYPE=LVCMOS33;
+
+// SNES controller 2
+IO_LOC "joy2_strb" 29;
+IO_PORT "joy2_strb" PULL_MODE=NONE IO_TYPE=LVCMOS33;
+IO_LOC "joy2_clk" 26;
+IO_PORT "joy2_clk" PULL_MODE=NONE IO_TYPE=LVCMOS33;
+IO_LOC "joy2_data" 30;
+IO_PORT "joy2_data" PULL_MODE=UP IO_TYPE=LVCMOS33;
+
+// Stereo analog audio: 1-bit sigma-delta DACs. The UzeTang Board filters them
+// (1k / 10n low pass, 10u DC block) to its RCA jacks; on a bare Tang they are
+// free header pins (add an RC filter to use them).
+IO_LOC "audio_dac_l" 52;
+IO_PORT "audio_dac_l" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "audio_dac_r" 53;
+IO_PORT "audio_dac_r" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;

@@ -11,9 +11,17 @@
 
 import configPackage::*;
 
+`ifndef LED_WIDTH
+`define LED_WIDTH 8
+`endif
+
 module snestang_top (
     input sys_clk,
     input s0,
+`ifdef RESET_BUTTON
+    input btn_reset,                // UzeTang Board RESET button, high when pressed
+    input btn_user,                 // UzeTang Board USER button, high when pressed
+`endif
 
     // UART
     input UART_RXD,
@@ -26,23 +34,41 @@ module snestang_top (
     output [2:0] tmds_d_n,
 
     // LED
-    output [7:0] led,
+    output [`LED_WIDTH-1:0] led,
 
-    // MicroSD
-    // output sd_clk,
-    // inout  sd_cmd,      // MOSI
-    // input  sd_dat0,     // MISO
-    // output sd_dat1,
-    // output sd_dat2,
-    // output sd_dat3,
+`ifdef MCU_PICORV32
+    // MicroSD (SPI mode), used by the PicoRV32 iosys
+    output sd_clk,
+    output sd_cmd,      // MOSI
+    input  sd_dat0,     // MISO
+    output sd_dat1,
+    output sd_dat2,
+    output sd_dat3,
 
-    // SPI flash
-    // output flash_spi_cs_n,          // chip select
-    // input flash_spi_miso,           // master in slave out
-    // output flash_spi_mosi,          // mster out slave in
-    // output flash_spi_clk,           // spi clock
-    // output flash_spi_wp_n,          // write protect
-    // output flash_spi_hold_n,        // hold operations
+`ifdef SD_BOARD_SLOT
+    // second SD socket (UzeTang Board), same SPI signals as the micro SD slot
+    output bsd_clk,
+    output bsd_cmd,     // MOSI
+    input  bsd_dat0,    // MISO
+    output bsd_dat1,
+    output bsd_dat2,
+    output bsd_dat3,
+`endif
+
+    // SPI flash, holds the PicoRV32 firmware
+    output flash_spi_cs_n,          // chip select
+    input flash_spi_miso,           // master in slave out
+    output flash_spi_mosi,          // mster out slave in
+    output flash_spi_clk,           // spi clock
+    output flash_spi_wp_n,          // write protect
+    output flash_spi_hold_n,        // hold operations
+`endif
+
+`ifdef AUDIO_DAC
+    // analog audio, 1-bit sigma-delta DAC outputs (need an RC low-pass filter)
+    output audio_dac_l,
+    output audio_dac_r,
+`endif
 
 `ifdef CONTROLLER_SNES
     // snes controllers
@@ -60,10 +86,12 @@ module snestang_top (
     input ds_miso,
     output ds_mosi,
     output ds_cs,
+`ifndef DS2_ONE_PORT
     output ds_clk2,
     input ds_miso2,
     output ds_mosi2,
     output ds_cs2,
+`endif
 `endif
 
     // USB1 and USB2
@@ -99,12 +127,24 @@ reg resetn = 1'b0;              // reset is cleared after 4 cycles
 wire pause;
 
 reg [15:0] resetcnt = 16'hffff;
+`ifdef RESET_BUTTON
+// RESET or USER button (or the Tang's S1) restarts everything, which reloads the menu.
+// Reset is held while the button is down and for ~3ms after release.
+reg [2:0] reset_btn_s = 3'b0;
+always @(posedge mclk) reset_btn_s <= {reset_btn_s[1:0], btn_reset | btn_user | s0};
+`endif
 always @(posedge mclk) begin
     resetcnt <= resetcnt == 0 ? 0 : resetcnt - 1;
      if (resetcnt == 0)
 //  if (resetcnt == 0 && s0)   // primer25k, nano20k
 //     if (resetcnt == 0 && ~s0)   // mega138k
         resetn <= 1'b1;
+`ifdef RESET_BUTTON
+    if (reset_btn_s[2]) begin
+        resetcnt <= 16'hffff;
+        resetn <= 1'b0;
+    end
+`endif
 end
 
 // rPLL for Tang Nano 20K
@@ -426,6 +466,84 @@ wire [15:0] rv_dout;
 reg [1:0]   rv_ds;
 reg         rv_new_req;
 
+`ifdef MCU_PICORV32
+// Bridge the PicoRV32's 32-bit memory accesses to 16-bit SDRAM requests (from SNESTang 0.9)
+always @(posedge mclk) begin            // RV
+    if (~resetn) begin
+        rvst <= RV_IDLE_REQ0;
+        rv_ready <= 0;
+    end else begin
+        reg write = rv_wstrb != 0;
+        reg rv_new_req_t = rv_valid & ~rv_valid_r;
+        if (rv_new_req_t) rv_new_req <= 1;
+
+        rv_ready <= 0;
+        rv_valid_r <= rv_valid;
+
+        case (rvst)
+        RV_IDLE_REQ0: if (rv_new_req || rv_new_req_t) begin
+            rv_new_req <= 0;
+            rv_req <= ~rv_req;
+            if (write && rv_wstrb[1:0] == 2'b0) begin
+                // shortcut for only writing the upper word
+                rv_word <= 1;
+                rv_ds <= rv_wstrb[3:2];
+                rvst <= RV_WAIT1;
+            end else begin
+                rv_word <= 0;
+                if (write)
+                    rv_ds <= rv_wstrb[1:0];
+                else
+                    rv_ds <= 2'b11;
+                rvst <= RV_WAIT0_REQ1;
+            end
+        end
+
+        RV_WAIT0_REQ1: begin
+            if (rv_req == rv_req_ack) begin
+                rv_req <= ~rv_req;      // request 1
+                rv_word <= 1;
+                if (write) begin
+                    rvst <= RV_WAIT1;
+                    if (rv_wstrb[3:2] == 2'b0) begin
+                        // shortcut for only writing the lower word
+                        rv_req <= rv_req;
+                        rv_ready <= 1;
+                        rvst <= RV_IDLE_REQ0;
+                    end
+                    rv_ds <= rv_wstrb[3:2];
+                end else begin
+                    rv_ds <= 2'b11;
+                    rvst <= RV_DATA0;
+                end
+            end
+        end
+
+        RV_DATA0: begin
+            rv_dout0 <= rv_dout;
+            rvst <= RV_WAIT1;
+        end
+            
+        RV_WAIT1: 
+            if (rv_req == rv_req_ack) begin
+                if (write)  begin
+                    rv_ready <= 1;
+                    rvst <= RV_IDLE_REQ0;
+                end else
+                    rvst <= RV_DATA1;
+            end
+
+        RV_DATA1: begin
+            rv_ready <= 1;
+            rvst <= RV_IDLE_REQ0;
+        end
+
+        default:;
+        endcase
+    end
+end
+`endif
+
 reg [14:0] vram1_addr_sd, vram2_addr_sd;
 reg vram1_we_n_old, vram2_we_n_old;
 reg vram1_req /* synthesis syn_keep=1 */; 
@@ -550,10 +668,14 @@ controller_ds2 joy1_ds2 (
     .clk(mclk), .snes_buttons(joy1_btns_ds2),
     .ds_clk(ds_clk), .ds_miso(ds_miso), .ds_mosi(ds_mosi), .ds_cs(ds_cs) 
 );
+`ifndef DS2_ONE_PORT
 controller_ds2 joy2_ds2 (
    .clk(mclk), .snes_buttons(joy2_btns_ds2),
    .ds_clk(ds_clk2), .ds_miso(ds_miso2), .ds_mosi(ds_mosi2), .ds_cs(ds_cs2) 
 );
+`else
+assign joy2_btns_ds2 = 12'h0;
+`endif
 `else
 assign joy1_btns_ds2 = 12'h0;
 assign joy2_btns_ds2 = 12'h0;
@@ -619,6 +741,77 @@ snes2hdmi s2h(
     .tmds_d_n(tmds_d_n), .tmds_d_p(tmds_d_p)
 );
 
+`ifdef MCU_PICORV32
+
+// IOSys PicoRV32 softcore (as SNESTang 0.9): menu and ROM loading from SD card.
+// Its firmware (firmware.bin from a 0.9 release) is read from SPI flash at 0x500000.
+wire spi_sck, spi_mosi, spi_miso, spi_cs_n, spi_dat1, spi_dat2;
+
+iosys_picorv32 #(.CORE_ID(2)) iosys (        // CORE ID 2: SNESTang
+    .clk(mclk), .hclk(hclk), .resetn(resetn),
+
+    .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
+    .overlay_color(overlay_color),
+    .joy1(joy1_btns_ds2 | joy1_btns_snes | joy1_usb), .joy2(joy2_btns_ds2 | joy2_btns_snes | joy2_usb),
+
+    .rom_loading(loading), .rom_do(loader_do), .rom_do_valid(loader_do_valid), 
+    .ram_busy(sdram_busy),
+
+    .rv_valid(rv_valid), .rv_ready(rv_ready), .rv_addr(rv_addr),
+    .rv_wdata(rv_wdata), .rv_wstrb(rv_wstrb), .rv_rdata(rv_rdata),
+
+    .flash_spi_cs_n(flash_spi_cs_n), .flash_spi_miso(flash_spi_miso),
+    .flash_spi_mosi(flash_spi_mosi), .flash_spi_clk(flash_spi_clk),
+    .flash_spi_wp_n(flash_spi_wp_n), .flash_spi_hold_n(flash_spi_hold_n),
+
+    .uart_tx(UART_TXD), .uart_rx(UART_RXD),
+
+    .sd_clk(spi_sck), .sd_cmd(spi_mosi), .sd_dat0(spi_miso), .sd_dat1(spi_dat1),
+    .sd_dat2(spi_dat2), .sd_dat3(spi_cs_n)
+);
+assign hid1 = 12'h0;
+assign hid2 = 12'h0;
+
+assign sd_clk  = spi_sck;
+assign sd_cmd  = spi_mosi;
+assign sd_dat1 = spi_dat1;
+assign sd_dat2 = spi_dat2;
+assign sd_dat3 = spi_cs_n;
+
+`ifdef SD_BOARD_SLOT
+// The board's SD socket gets the same SPI signals as the micro SD slot, and
+// MISO is the AND of the two DAT0 inputs: an empty slot reads high (pull-ups),
+// so whichever slot holds a card is used. Use one card at a time.
+// A slot whose DAT0 reads low at power-up (before any card is in SPI mode) has
+// something else on that pin, e.g. a bare Tang Nano 20K with pin 75 in use, so
+// it is left out; otherwise it would hold MISO low and hide the real card.
+assign bsd_clk  = spi_sck;
+assign bsd_cmd  = spi_mosi;
+assign bsd_dat1 = spi_dat1;
+assign bsd_dat2 = spi_dat2;
+assign bsd_dat3 = spi_cs_n;
+
+reg [2:0] sd_dat0_s = 3'b111, bsd_dat0_s = 3'b111;
+reg sd_use_tang = 1'b1, sd_use_board = 1'b1;
+reg sd_probed = 1'b0;           // only at power-up: a later reset may catch a card mid-transfer
+always @(posedge mclk) begin
+    sd_dat0_s  <= {sd_dat0_s[1:0], sd_dat0};
+    bsd_dat0_s <= {bsd_dat0_s[1:0], bsd_dat0};
+    if (~sd_probed) begin
+        if (~resetn) begin
+            sd_use_tang  <= sd_dat0_s[2];
+            sd_use_board <= bsd_dat0_s[2];
+        end else
+            sd_probed <= 1'b1;
+    end
+end
+assign spi_miso = (sd_dat0 | ~sd_use_tang) & (bsd_dat0 | ~sd_use_board);
+`else
+assign spi_miso = sd_dat0;
+`endif
+
+`else
+
 iosys_bl616 #(.CORE_ID(2), .FREQ(21_484_000)) iosys (
     .clk(mclk), .hclk(hclk), .resetn(resetn),
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
@@ -627,6 +820,27 @@ iosys_bl616 #(.CORE_ID(2), .FREQ(21_484_000)) iosys (
     .uart_tx(UART_TXD), .uart_rx(UART_RXD),
     .rom_loading(loading), .rom_do(loader_do), .rom_do_valid(loader_do_valid)
 );
+
+`endif
+
+`ifdef AUDIO_DAC
+// Stereo analog audio for the RCA jacks, alongside HDMI audio
+audio_dac dac_l (.clk(mclk), .sample(audio_l), .dout(audio_dac_l));
+audio_dac dac_r (.clk(mclk), .sample(audio_r), .dout(audio_dac_r));
+`endif
+
+`ifdef MCU_PICORV32
+// LED0: SD card access, LED1: ROM loaded (the Tang Nano 20K LEDs are active low)
+reg [20:0] sd_led_cnt = 21'd0;  // keeps LED0 on for ~0.1s after each access
+always @(posedge mclk) begin
+    if (spi_sck)
+        sd_led_cnt <= {21{1'b1}};
+    else if (sd_led_cnt != 0)
+        sd_led_cnt <= sd_led_cnt - 21'd1;
+end
+assign led[0] = sd_led_cnt == 0;
+assign led[1] = ~loaded;
+`endif
 
 `else       // VERILATOR
 
