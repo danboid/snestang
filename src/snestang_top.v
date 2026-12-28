@@ -19,7 +19,6 @@ module snestang_top (
     input sys_clk,
     input s0,
 `ifdef RESET_BUTTON
-    input btn_reset,                // UzeTang Board RESET button, high when pressed
     input btn_user,                 // UzeTang Board USER button, high when pressed
 `endif
 
@@ -50,8 +49,6 @@ module snestang_top (
     output bsd_clk,
     output bsd_cmd,     // MOSI
     input  bsd_dat0,    // MISO
-    output bsd_dat1,
-    output bsd_dat2,
     output bsd_dat3,
 `endif
 
@@ -128,10 +125,10 @@ wire pause;
 
 reg [15:0] resetcnt = 16'hffff;
 `ifdef RESET_BUTTON
-// RESET or USER button (or the Tang's S1) restarts everything, which reloads the menu.
+// USER button (or the Tang's S1) restarts everything, which reloads the menu.
 // Reset is held while the button is down and for ~3ms after release.
 reg [2:0] reset_btn_s = 3'b0;
-always @(posedge mclk) reset_btn_s <= {reset_btn_s[1:0], btn_reset | btn_user | s0};
+always @(posedge mclk) reset_btn_s <= {reset_btn_s[1:0], btn_user | s0};
 `endif
 always @(posedge mclk) begin
     resetcnt <= resetcnt == 0 ? 0 : resetcnt - 1;
@@ -783,12 +780,12 @@ assign sd_dat3 = spi_cs_n;
 // MISO is the AND of the two DAT0 inputs: an empty slot reads high (pull-ups),
 // so whichever slot holds a card is used. Use one card at a time.
 // A slot whose DAT0 reads low at power-up (before any card is in SPI mode) has
-// something else on that pin, e.g. a bare Tang Nano 20K with pin 75 in use, so
+// something else on that pin, e.g. a bare Tang Nano 20K with pin 54 in use, so
 // it is left out; otherwise it would hold MISO low and hide the real card.
 assign bsd_clk  = spi_sck;
 assign bsd_cmd  = spi_mosi;
-assign bsd_dat1 = spi_dat1;
-assign bsd_dat2 = spi_dat2;
+// DAT1 / DAT2 aren't driven: the board's pull-ups (R5 / R6) hold them high
+// for SPI mode, and DAT2's v1.0 pin (86) is one of the Tang's BL616 lines
 assign bsd_dat3 = spi_cs_n;
 
 reg [2:0] sd_dat0_s = 3'b111, bsd_dat0_s = 3'b111;

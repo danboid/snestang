@@ -1,16 +1,19 @@
 // SNESTang for the UzeTang Board (danboid/UzeTang) and a bare Tang Nano 20K.
 // Same as nano20k.cst plus: micro SD and SPI flash (PicoRV32 iosys), the
-// board's full-size SD socket, its RESET button and the stereo audio DAC pins.
-// DS2 port 2 is removed: its pins are audio (52, 53) and buttons (71, 72) here.
+// board's full-size SD socket, its USER button and the stereo audio DAC pins.
+// Pin assignments are for UzeTang Board v1.1.
+// DS2 port 2 is removed: its pins are audio (52, 53) and the USER button (72)
+// here, and 71 is left alone (see below).
+// Pins 71, 75 and 86 are not used: on the Tang they are also wired to the
+// BL616, and a pull-up on 75 (its boot strap) stops the Tang being flashed.
 
 IO_LOC "sys_clk" 4;
 IO_PORT "sys_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE BANK_VCCIO=3.3;
 IO_LOC "s0" 88;
 IO_PORT "s0" IO_TYPE=LVCMOS33 PULL_MODE=NONE BANK_VCCIO=3.3;
-// UzeTang Board RESET / USER buttons, both restart SNESTang (high when
-// pressed; 10k pull-downs on the board, internal pull-downs on a bare Tang)
-IO_LOC "btn_reset" 71;
-IO_PORT "btn_reset" IO_TYPE=LVCMOS33 PULL_MODE=DOWN BANK_VCCIO=3.3;
+// UzeTang Board USER button, restarts SNESTang (high when pressed; 10k
+// pull-down on the board, internal pull-down on a bare Tang). v1.1 boards have
+// no RESET button; v1.0's unfitted RESET position is on pin 71, a BL616 line.
 IO_LOC "btn_user" 72;
 IO_PORT "btn_user" IO_TYPE=LVCMOS33 PULL_MODE=DOWN BANK_VCCIO=3.3;
 
@@ -52,16 +55,14 @@ IO_PORT "sd_dat3" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
 
 // UzeTang Board full-size SD socket, SPI mode (10k pull-ups on DAT0-DAT3 on
 // the board). It gets the same SPI signals as the micro SD slot: use one card.
+// DAT0 is on pin 54, as on the v1.1 board (v1.0 used pin 75, the BL616's boot
+// strap). DAT1 (pin 77) and DAT2 are left to the board's pull-ups.
 IO_LOC "bsd_clk" 73;
 IO_PORT "bsd_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
 IO_LOC "bsd_cmd" 74;
 IO_PORT "bsd_cmd" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
-IO_LOC "bsd_dat0" 75;
+IO_LOC "bsd_dat0" 54;
 IO_PORT "bsd_dat0" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
-IO_LOC "bsd_dat1" 77;
-IO_PORT "bsd_dat1" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
-IO_LOC "bsd_dat2" 86;
-IO_PORT "bsd_dat2" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
 IO_LOC "bsd_dat3" 76;
 IO_PORT "bsd_dat3" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
 

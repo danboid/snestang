@@ -28,13 +28,15 @@ For Tang Console (60K and 138K), follow the [TangCore](https://github.com/nand2m
 
 ### UzeTang Board
 
-The `uzetang` build is for the [UzeTang Board](https://github.com/danboid/UzeTang/tree/main/PCB), a Tang Nano 20K carrier in the Uzebox case. The same bitstream also runs on a bare Tang Nano 20K.
+The `uzetang` build is for the [UzeTang Board](https://github.com/danboid/UzeTang/tree/main/PCB) v1.1, a Tang Nano 20K carrier in the Uzebox case. The same bitstream also runs on a bare Tang Nano 20K.
 
 * ROMs are loaded from an SD card by the PicoRV32 menu system (as in SNESTang 0.9), not by the BL616. Both the Tang's micro SD slot and the board's full-size SD socket work. Use one card at a time.
 * Stereo analog audio goes to the board's RCA jacks (pins 52 left and 53 right, 1-bit sigma-delta DACs). HDMI audio still works.
-* The board's RESET and USER buttons (and the Tang's S1) restart SNESTang and return to the menu.
+* The board's USER button (and the Tang's S1) restarts SNESTang and returns to the menu.
 * LED0 lights while the SD card is being read or written, and LED1 lights once a ROM is loaded.
-* Controllers: two SNES pads, plus DualShock2 port 1 (pins 17-20). DualShock2 port 2 isn't available because its pins are used by the audio and the buttons.
+* Controllers: two SNES pads, plus DualShock2 port 1 (pins 17-20). DualShock2 port 2 isn't available because its pins are used by the audio and the USER button.
+* The board's SD socket is read on pin 54 (also EXT header pin 12), as v1.1 wires it. Pins 71, 75 and 86 are not used: they are also wired to the Tang's BL616.
+* **v1.0 boards:** without the one-wire fix in the [UzeTang Board README](https://github.com/danboid/UzeTang/tree/main/PCB#v10-boards), the board's SD socket doesn't work with this build (use the Tang's micro SD slot), and the Tang has to come off the board to be flashed. With the fix, a v1.0 board works like v1.1.
 
 To set it up:
 

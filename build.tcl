@@ -29,7 +29,7 @@ if {$dev eq "nano20k"} {
     set_option -output_base_name snestang_${dev}
 } elseif {$dev eq "uzetang"} {
     # UzeTang Board / bare Tang Nano 20K: SD card ROM loading (both SD slots),
-    # stereo analog audio on pins 52/53, RESET/USER buttons. SNES pads + DS2 port 1.
+    # stereo analog audio on pins 52/53, USER button. SNES pads + DS2 port 1.
     set_device GW2AR-LV18QN88C8/I7 -device_version C
     add_file src/boards/uzetang.v
     add_file -type verilog "src/snes2hdmi_nano.v"
