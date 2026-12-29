@@ -38,22 +38,17 @@ The `uzetang` build is for the [UzeTang Board](https://github.com/danboid/UzeTan
 * The board's SD socket is read on pin 54 (also EXT header pin 12), as v1.1 wires it. Pins 71, 75 and 86 are not used: they are also wired to the Tang's BL616.
 * **v1.0 boards:** without the one-wire fix in the [UzeTang Board README](https://github.com/danboid/UzeTang/tree/main/PCB#v10-boards), the board's SD socket doesn't work with this build (use the Tang's micro SD slot), and the Tang has to come off the board to be flashed. With the fix, a v1.0 board works like v1.1.
 
-To set it up:
+To set it up, flash the ready-made bitstream and the menu firmware in [release/uzetang](release/uzetang): its README has step-by-step instructions for openFPGALoader (Linux) and Gowin Programmer (Windows). In short:
 
-1. Build with `gw_sh build.tcl uzetang` and program `impl/pnr/snestang_uzetang.fs` to the Tang Nano 20K's flash.
-2. Program the softcore firmware `firmware.bin` from the [SNESTang 0.9 release](https://github.com/nand2mario/snestang/releases/tag/v0.9) to address `0x500000` of the on-board flash ([screenshot](doc/images/programmer_firmware.png)). With openFPGALoader: `openFPGALoader -b tangnano20k --external-flash -o 0x500000 firmware.bin`.
+1. Program `release/uzetang/snestang_uzetang.fs` to the Tang Nano 20K's flash: `openFPGALoader -b tangnano20k -f release/uzetang/snestang_uzetang.fs`.
+2. Program `release/uzetang/firmware.bin` (the SNESTang 0.9 menu firmware) to address `0x500000` of the flash: `openFPGALoader -b tangnano20k --external-flash -o 0x500000 release/uzetang/firmware.bin`.
 3. Put your .sfc / .smc ROMs on an SD card (FAT32 or exFAT) and insert it in either slot.
 
-#### Open-source build (experimental)
+To build the bitstream yourself, use the Gowin IDE: `gw_sh build.tcl uzetang` gives `impl/pnr/snestang_uzetang.fs`.
 
-`syn/oss_build.sh` builds the `uzetang` target with open-source tools only (yosys with the slang SystemVerilog frontend, nextpnr-himbaechel and apicula), giving `syn/out/snestang_uzetang_oss.fs`:
+#### Open-source build (doesn't work)
 
-```
-pip install yowasp-yosys yowasp-nextpnr-himbaechel-gowin apycula
-sh syn/oss_build.sh
-```
-
-Place and route takes 20-30 minutes. Under yosys the full design needs about 97% of the GW2AR-18's LUTs, which nextpnr can't place, so **this build leaves out the DSP-1 chip**: DSP-1 games (Super Mario Kart, Pilotwings and others) won't run on it. Everything else matches the Gowin build. `syn/oss_prep.py` patches a copy of the sources for yosys (the repo sources are unchanged); see the comments there.
+`syn/oss_build.sh` builds the `uzetang` target with open-source tools only (yosys with the slang SystemVerilog frontend, nextpnr-himbaechel and apicula), but **the bitstream it makes doesn't work: games show grey bars or a black screen while their sound plays.** The undriven `PAL` input lets yosys remove the PPU's whole pixel pipeline (the Gowin IDE ties undriven nets to 0), which is the only reason the design seems to fit. With the pixel pipeline kept, the design needs about 107% of the GW2AR-18's LUTs under yosys even without the DSP-1 chip, so nextpnr can't place it. The Gowin IDE fits the whole design, DSP-1 included. [release/uzetang/README.md](release/uzetang/README.md#why-theres-no-open-source-build) explains this in more detail.
 
 ## Usage
 
